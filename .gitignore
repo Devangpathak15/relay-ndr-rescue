@@ -1,0 +1,8 @@
+data/
+.env*
+*.jsonl
+*.sqlite*
+node_modules/
+*.zip
+*.log
+tenant.json

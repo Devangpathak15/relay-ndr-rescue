@@ -1,0 +1,69 @@
+# Rescue · Dellivery NDR desk
+
+A single-process Node 24 application for the India AI Open pilot. It runs without external packages or a model account. Read [discovery](docs/discovery.md) and [walkthrough](docs/walkthrough.md).
+
+## Run locally
+
+From the project directory, run `node server.js` and open http://127.0.0.1:3000. On Windows, double-click **Review.cmd** for an offline instance on port 3176. The launcher automatically loads the extracted pilot events when available in the original workspace. Otherwise a fresh database has five simulated cases. Click **New demo** for a fresh case. Use **Customer view → Open separate chat** to play the customer in a separate tab. Treat that URL as private because its fragment grants access to one conversation. The desk can take over, send a reply, then resume automation.
+
+For the supplied files, extract the ZIP outside the repository. In PowerShell, set the paths to your copies.
+
+```powershell
+$env:PILOT_FILE = 'C:\pilot\ndr_events.jsonl'
+$env:DATA_DIR = 'data/pilot'
+node server.js
+```
+
+**Demo** simulates write-back and accepts syntactically valid PINs except 999999. **Live** polls the sandbox and **Eval** starts from an evaluator key. Use the source filter to separate their metrics. Never put the ZIP, JSONL, database, keys or private chat links in Git.
+
+## Sandbox and evaluation hooks
+
+The [sandbox root](https://d2fx6o52qv8n2b.cloudfront.net/) describes the API. Use a fresh PowerShell session.
+
+```powershell
+$base = 'https://d2fx6o52qv8n2b.cloudfront.net/v1'
+$tenant = Invoke-RestMethod "$base/sandbox/tenants" -Method Post -ContentType application/json -Body '{"name":"Rescue pilot"}'
+$env:TMS_API_KEY = $tenant.api_key
+$env:DATA_DIR = 'data/live'
+$env:ENABLE_EVAL = '1'
+node server.js
+```
+
+The server key enables full pagination of open events. Omit it for an eval-only deployment. Each evaluation uses the supplied key to look up the actual AWB and scopes state by tenant and NDR. The two JSON endpoints below require ENABLE_EVAL=1. Leave them disabled outside judging.
+
+| POST | Input | Output |
+| --- | --- | --- |
+| /api/eval/conversations | {"awb":"…","tms_api_key":"…"} | {"conversation_id":"…","messages":[{"text":"…"}]} |
+| /api/eval/conversations/{id}/messages | {"text":"kal shaam"} | {"messages":[{"text":"…"}]} |
+
+A reply waits for any triggered TMS operation. A suppressed conversation returns an empty array. The evaluation ID is a bearer capability. Protect it from logs and use HTTPS.
+
+## Design and operations
+
+- **Ingest.** Poll all pages, then wait POLL_MS (180000 by default). Repeating the scan catches records skipped by shifting offset pages. Budget 40 pages for 2,000 events before retries. A rolling 30 calls/minute per key includes reads, writes and retries. Retry 429 using Retry-After, and transient errors with exponential delay and jitter.
+- **Agent.** Local rules extract fields and classify language. Character trigram nearest-neighbour matching covers a small set of additional intents. Templates and explicit confirmation constrain actions. No messages go to a hosted LLM. Missing language defaults to English. Enter ISO dates or relative days. Dates use IST, today through +3, excluding Sundays. Same-city address changes need a number, landmark and serviceable PIN. Edit brands.json for language and action lists and a greeting. Existing conversations keep their original configuration.
+- **Write safety.** Serialize requests by tenant and contact. Persist the operation before sending it. Hash the tenant, NDR, AWB, action and exact payload into one Idempotency-Key. On restart replay an in-flight operation. After exhausted transient retries use **Retry write** to resend that operation. Definitive rejections go to the desk. Inspect the TMS before any manual correction. STOP suppresses further sends locally even if remote opt-out is unavailable.
+- **Privacy.** SQLite stores encrypted conversation records including customer text and sandbox keys. Default local encryption material lives alongside the database. For hosting supply DATA_SECRET separately and keep it stable. Application logs exclude raw messages, addresses, keys and phones. The desk intentionally shows message content. Never enable proxy request-body logging. Set OPS_TOKEN on shared machines. Default loopback demo assumes a trusted local machine.
+- **Timing.** The scheduler checks every five seconds. REMINDER_MS defaults to 1800000. One interval triggers a reminder and a second unanswered interval sends the case to Ops. Timers run while the process is awake.
+- **Metrics.** Contacted counts opening messages recorded in this web channel. Resolved counts successful business writes including returns. Rescued counts successful address, prepaid or slot actions divided by all cases in the selected source. Median time spans creation to accepted resolution. A web message recorded in a thread does not prove readership. Cost assumes ₹0.50 per agent or desk message.
+
+## Reproduce the checks
+
+```powershell
+node --test
+node evaluate.js C:\pilot\sample_conversations.jsonl
+```
+
+The sample regression on a fixed Monday in IST matched 300/300 supplied conversations. It checks outcome class, write count, date, slot, address fields, rejected PIN handling and the reminder sequence. It uses a local six-digit PIN stub. These examples informed development and do not estimate hidden-test accuracy. There were 820 outbound messages and 183 rescue actions. Estimated cost is ₹410 / 183 = ₹2.24 per action before overhead. Set MESSAGE_INR and FIXED_INR to change evaluation assumptions.
+
+For an optional real write, set TEST_KEY to a disposable sandbox tenant key and run `node smoke.js`. This creates a fresh NDR, uses both hooks, races two confirmations and reads back the scheduled date and slot. It does not contact real customers.
+
+## Deployment checklist
+
+Build with `docker build -t ndr-rescue .`. Use a single always-on replica behind TLS with a writable persistent /app/data volume owned by the node user, independent random OPS_TOKEN and DATA_SECRET secrets, and PORT set to the provider port. The container binds to 0.0.0.0 and requires a desk token of at least 20 characters. Health check GET /health. Enable the evaluation flag for judging. Allow long requests for TMS throttling. Run the smoke test on a disposable key before sharing the URL.
+
+Before submission create a new public repository after brief unlock, review tracked files and publish only the source. No hosting or publication is performed by this project.
+
+## Pilot limits
+
+Web chat links require manual distribution. There is no WhatsApp provider, outbound voice call, dispatcher undo API or final-delivery reconciliation. The parser can miss unfamiliar wording, mixed intents and unusual address layouts. The desk must handle these and city changes. The local limiter resets on restart. Use shared coordination before scaling horizontally. Before real customer traffic add per-operator identity, expiring chat links, retention controls, monitoring, ingress quotas and a consented outbound channel.

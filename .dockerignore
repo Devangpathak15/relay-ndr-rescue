@@ -1,0 +1,7 @@
+data
+.git
+.env*
+*.jsonl
+*.zip
+tenant.json
+node_modules

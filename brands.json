@@ -1,0 +1,7 @@
+{
+  "default": {
+    "languages": ["en", "hinglish", "hi", "ta"],
+    "actions": ["reattempt", "address", "payment-mode", "rto"]
+  },
+  "Plum": { "greeting": "🌿" }
+}

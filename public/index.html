@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Rescue · Dellivery</title
+  ><link rel="stylesheet" href="/style.css" />
+  <header>
+    <div>
+      <b class="logo">↗</b><strong>Rescue</strong
+      ><span> / &nbsp; Dellivery operations</span>
+    </div>
+    <div>
+      <small id="live">Connecting</small><button id="new">＋ New demo</button>
+    </div>
+  </header>
+  <main>
+    <section id="stats"></section>
+    <article>
+      <aside>
+        <div class="filters">
+          <h2>Shipment inbox <small id="count"></small></h2>
+          <input
+            id="search"
+            placeholder="Search AWB or brand"
+            aria-label="Search shipments"
+          />
+          <div class="row">
+            <select id="status" aria-label="Status">
+              <option value="">All states</option></select
+            ><select id="reason" aria-label="Reason">
+              <option value="">All reasons</option></select
+            ><select id="source" aria-label="Source">
+              <option value="">All sources</option>
+              <option>Demo</option>
+              <option>Live</option>
+              <option>Eval</option>
+            </select>
+          </div>
+        </div>
+        <div id="list"></div>
+        <div class="row pages">
+          <button id="prev">←</button><span id="page"></span
+          ><button id="next">→</button>
+        </div>
+      </aside>
+      <section id="thread">
+        <div id="head"></div>
+        <nav>
+          <button id="chat">Conversation</button
+          ><button id="timeline">Timeline</button
+          ><button id="customer">Customer view</button>
+        </nav>
+        <div id="feed" aria-live="polite"></div>
+        <form id="compose">
+          <input
+            autocomplete="off"
+            maxlength="1200"
+            id="text"
+            aria-label="Message"
+          /><button class="primary">Send ↗</button>
+        </form>
+      </section>
+    </article>
+    <footer id="foot"></footer>
+  </main>
+  <dialog id="modal">
+    <h2>Start a simulated shipment</h2>
+    <p>Try a customer reply without contacting the TMS.</p>
+    <select id="kind"></select
+    ><br /><br /><button id="cancel">Cancel</button>
+    <button class="primary" id="create">Start chat</button>
+  </dialog>
+  <script src="/app.js"></script>
+</html>
