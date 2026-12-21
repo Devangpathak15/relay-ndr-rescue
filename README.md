@@ -1,6 +1,12 @@
-# Rescue · Dellivery NDR desk
+# Relay · Dellivery NDR rescue desk
 
 A single-process Node 24 application for the India AI Open pilot. It runs without external packages or a model account. Read [discovery](docs/discovery.md) and [walkthrough](docs/walkthrough.md).
+
+## Explore Relay
+
+Open **Insights** to compare failure reasons, chat languages and workload for the selected source. Select a bar to filter the inbox. Press / to search for a brand or AWB. The desk queues separate in-progress shipments, human review and resolved cases.
+
+The freight calculator is a scenario, not a measured result. Adjust the assumed share of shipments saved from return and the cost per return. For example, 2,000 shipments × 7% × ₹175 gives ₹24,500 gross avoided freight before operating costs. The pilot feed only contains NDRs. Do not apply an all-shipment RTO baseline to it without confirming the denominator.
 
 ## Run locally
 
@@ -67,3 +73,4 @@ Before submission create a new public repository after brief unlock, review trac
 ## Pilot limits
 
 Web chat links require manual distribution. There is no WhatsApp provider, outbound voice call, dispatcher undo API or final-delivery reconciliation. The parser can miss unfamiliar wording, mixed intents and unusual address layouts. The desk must handle these and city changes. The local limiter resets on restart. Use shared coordination before scaling horizontally. Before real customer traffic add per-operator identity, expiring chat links, retention controls, monitoring, ingress quotas and a consented outbound channel.
+

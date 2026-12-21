@@ -62,6 +62,111 @@ async function api(path, body) {
   if (!r.ok) throw Error("Action unavailable. Check access or message policy.");
   return r.json();
 }
+
+const icons = {
+  grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  chart: "M4 20V10m8 10V4m8 16v-7",
+  plus: "M12 5v14M5 12h14",
+  left: "m15 5-7 7 7 7",
+  right: "m9 5 7 7-7 7",
+  chat: "M21 13a8 8 0 0 1-8 7H9l-6 2 1.5-5A9 9 0 1 1 21 13ZM8 10h8m-8 4h5",
+  time: "M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M12 7v5l3 2",
+  phone: "M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M11 18h2",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
+  filter: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zm6 10h4v4h-4z",
+  send: "M21 3 3 10l8 3 3 8zM11 13 21 3",
+  check: "M21 12a9 9 0 1 1-5-8M8 11l4 4 9-10",
+  box: "M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 4l9 5",
+  ops: "M3 15v-4a9 9 0 0 1 18 0v6q0 4-7 4M3 11h4v6H3zM17 11h4v6h-4z",
+  spark: "M10 3q0 9 9 9-9 0-9 9 0-9-8-9 8 0 8-9ZM19 2v6m-3-3h6",
+};
+const icon = (k) =>
+  '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="' +
+  icons[k] +
+  '"/></svg>';
+for (const el of document.querySelectorAll("[data-icon]"))
+  el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon));
+const fmt = (n) => n.toLocaleString("en-IN");
+const languages = {
+  hi: "Hindi",
+  ta: "Tamil",
+  en: "English",
+  hinglish: "Hinglish",
+};
+const badge = (c) =>
+  '<span class="badge ' + c.state + '">' + esc(c.state) + "</span>";
+function avatar(c) {
+  const n = Array.from(c.brand).reduce((a, b) => a + b.charCodeAt(0), 0);
+  return (
+    '<span class="avatar tone' +
+    (n % 5) +
+    '">' +
+    esc(c.brand.slice(0, 2).toUpperCase()) +
+    "</span>"
+  );
+}
+
+let queue = "",
+  reporting = false;
+function scenario(n) {
+  const rate = Number($("rate").value),
+    cost = Number($("freight").value);
+  $("rateValue").textContent = rate + "%";
+  $("freightValue").textContent = "₹" + cost;
+  const avoided = Math.round((n * rate) / 100);
+  $("savings").textContent = "₹" + fmt(avoided * cost);
+  $("scenarioDetails").textContent =
+    fmt(avoided) + " fewer returns across " + fmt(n) + " shipments";
+}
+for (const el of ["rate", "freight"])
+  $(el).oninput = () =>
+    scenario(
+      rows.filter((c) => !$("source").value || c.source === $("source").value)
+        .length,
+    );
+function revealThread() {
+  if (matchMedia("(max-width:740px)").matches)
+    $("thread").scrollIntoView({ block: "start" });
+}
+
+const matches = (c) =>
+  !queue ||
+  (queue === "active" && ["Waiting", "Active", "Writing"].includes(c.state)) ||
+  (queue === "desk" && ["Ops", "Human"].includes(c.state)) ||
+  (queue === "done" && c.state === "Resolved");
+function breakdown(group, key, title, names) {
+  const counts = {};
+  for (const c of group) counts[c[key]] = (counts[c[key]] || 0) + 1;
+  return (
+    "<section><h2>" +
+    title +
+    "</h2>" +
+    Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([value, count], i) => {
+        const pct = (100 * count) / group.length;
+        return (
+          '<button class="bar tone' +
+          (i % 5) +
+          '" data-key="' +
+          key +
+          '" data-value="' +
+          esc(value) +
+          '"><span>' +
+          esc(names[value] || value) +
+          "</span><b>" +
+          fmt(count) +
+          " · " +
+          pct.toFixed(1) +
+          '% ↗</b><meter min="0" max="100" value="' +
+          pct +
+          '"></meter></button>'
+        );
+      })
+      .join("") +
+    "</section>"
+  );
+}
 function list() {
   const group = rows.filter(
     (c) => !$("source").value || c.source === $("source").value,
@@ -91,13 +196,55 @@ function list() {
     "Needs desk": group.filter((c) => ["Ops", "Human"].includes(c.state))
       .length,
   };
+
+  const countDesk = stats["Needs desk"];
+  $("summary").textContent = reporting
+    ? "Select a bar to inspect the matching shipments."
+    : fmt(group.length) +
+      " shipments  ·  " +
+      fmt(countDesk) +
+      " for desk review  ·  " +
+      ($("source").value ||
+        (group.every((c) => c.source === "Demo")
+          ? "Demo data"
+          : "All sources"));
   $("stats").innerHTML = Object.entries(stats)
-    .map(([k, v]) => "<div>" + k + "<b>" + v + "</b></div>")
+    .map(
+      ([k, v], i) =>
+        '<div class="stat tone' +
+        i +
+        '"><span>' +
+        icon(["send", "check", "box", "time", "ops"][i]) +
+        "</span><div>" +
+        k +
+        "<b>" +
+        fmt(v) +
+        "</b></div></div>",
+    )
     .join("");
+  if (reporting) {
+    const panels =
+      breakdown(group, "reason", "Why deliveries failed", labels) +
+      breakdown(group, "lang", "Chat languages", languages) +
+      breakdown(group, "state", "Current workload", {}) +
+      '<section class="economy"><h2>Cost per rescue action</h2><strong>' +
+      (rescued
+        ? "₹" +
+          ((group.reduce((n, c) => n + c.sent, 0) * 0.5) / rescued).toFixed(2)
+        : "—") +
+      "</strong><p>" +
+      fmt(group.reduce((n, c) => n + c.sent, 0)) +
+      " messages × ₹0.50 ÷ " +
+      fmt(rescued) +
+      " accepted rescue actions.</p><p>Counts scheduled attempts, address changes and prepaid switches. Final delivery requires a courier scan.</p></section>";
+
+    if ($("panels").innerHTML !== panels) $("panels").innerHTML = panels;
+    scenario(group.length);
+  }
   $("foot").textContent =
     rescued +
-    " rescue actions / " +
-    group.length +
+    (rescued === 1 ? " rescue action / " : " rescue actions / ") +
+    fmt(group.length) +
     " shipments • Estimated ₹" +
     (rescued
       ? ((group.reduce((n, c) => n + c.sent, 0) * 0.5) / rescued).toFixed(2)
@@ -105,6 +252,8 @@ function list() {
     " per rescue at ₹0.50/message • Times in IST";
   const data = group.filter(
     (c) =>
+      matches(c) &&
+      (!$("language").value || c.lang === $("language").value) &&
       (c.awb + " " + c.brand)
         .toLowerCase()
         .includes($("search").value.toLowerCase()) &&
@@ -116,10 +265,11 @@ function list() {
   $("prev").disabled = !page;
   $("next").disabled = page >= pages - 1;
   $("page").textContent = page + 1 + " / " + pages;
-  $("count").textContent = data.length;
+
+  $("count").textContent = fmt(data.length);
   const part = data.slice(page * 40, page * 40 + 40);
   if (!part.some((c) => c.id === id)) id = part[0]?.id;
-  $("list").innerHTML =
+  const html =
     part
       .map(
         (c) =>
@@ -127,23 +277,24 @@ function list() {
           (c.id === id ? "selected" : "") +
           '" data-id="' +
           c.id +
-          '"><div><b>' +
-          esc(c.brand) +
-          " · " +
-          esc(c.awb) +
-          '</b><span class="badge ' +
-          c.state +
           '">' +
-          c.state +
-          "</span></div><div>" +
+          avatar(c) +
+          "<div><b>" +
+          esc(c.brand) +
+          "</b><small>" +
           esc(labels[c.reason] || c.reason) +
+          "</small></div><div>" +
+          badge(c) +
           "<small>" +
-          c.source +
-          " · " +
-          esc(c.lang) +
+          esc(c.awb) +
           "</small></div></button>",
       )
-      .join("") || '<p class="system">No shipments match</p>';
+      .join("") || '<p class="system">No matching shipments</p>';
+  if ($("list").innerHTML !== html) $("list").innerHTML = html;
+  $("clear").hidden =
+    !["reason", "status", "search", "source", "language"].some(
+      (k) => $(k).value,
+    ) || !$("options").hidden;
 }
 async function detail() {
   const active = id;
@@ -151,6 +302,7 @@ async function detail() {
     $("head").textContent = "Select a shipment or start a demo";
     $("feed").textContent = "";
     $("compose").hidden = true;
+    $("guide").innerHTML = "";
     signature = "";
     return;
   }
@@ -164,18 +316,23 @@ async function detail() {
     human = c.state === "Human",
     closed = ["Closed", "Opted out", "Resolved", "Writing"].includes(c.state);
   const action = c.pending ? "retry" : human ? "release" : "takeover";
+
   $("head").innerHTML =
-    "<div><h2>" +
-    esc(phone ? "Dellivery · " + c.brand : c.brand + " / " + c.awb) +
+    avatar(c) +
+    '<div class="identity"><h2>' +
+    esc(c.brand) +
+    " " +
+    badge(c) +
     "</h2><span>" +
-    esc(labels[c.reason]) +
+    esc(c.awb) +
     " · " +
-    c.source +
+    esc(languages[c.lang] || c.lang) +
     " · " +
-    c.state +
+    esc(c.source) +
     "</span></div>" +
     (!phone && (!closed || c.pending)
       ? '<button id="act">' +
+        icon("ops") +
         {
           retry: "Retry write",
           release: "Resume agent",
@@ -183,6 +340,36 @@ async function detail() {
         }[action] +
         "</button>"
       : "");
+  const next = c.pending
+    ? "Check the TMS before retrying."
+    : human
+      ? "You’re replying as the desk."
+      : c.state === "Ops"
+        ? "Take over to help this customer."
+        : closed
+          ? {
+              reattempt: "Reattempt scheduled",
+              address_update: "Address updated",
+              prepaid: "Switched to prepaid",
+              rto: "Return confirmed",
+              opt_out: "Contact stopped",
+            }[c.result] || c.state
+          : c.state === "Waiting"
+            ? "Waiting for the first customer reply."
+            : "Waiting for a customer response.";
+  $("guide").innerHTML =
+    phone || view === "timeline"
+      ? ""
+      : icon(closed ? "check" : "spark") +
+        "<div><b>" +
+        esc(labels[c.reason]) +
+        "</b> · " +
+        esc(next) +
+        "</div>" +
+        (!closed && !human && c.source === "Demo"
+          ? '<button id="try">Try a reply ↗</button>'
+          : "");
+  if ($("try")) $("try").onclick = () => $("customer").click();
   if (phone && !closed) {
     const link = document.createElement("a");
     link.href = "/#chat/" + c.id + "/" + c.channel;
@@ -230,9 +417,11 @@ async function refresh() {
     rows = await api("list");
     list();
     await detail();
-    $("live").textContent = "● Connected";
+    $("live").textContent = "Connected";
+    $("live").className = "ready";
   } catch {
     $("live").textContent = "Disconnected";
+    $("live").className = "";
   }
 }
 async function submit(action, body) {
@@ -259,6 +448,7 @@ $("list").onclick = (e) => {
   const b = e.target.closest("button");
   if (b) {
     id = b.dataset.id;
+    revealThread();
     list();
     detail();
   }
@@ -268,8 +458,83 @@ for (const v of ["chat", "timeline", "customer"])
     view = v;
     detail();
   };
-for (const k of ["search", "status", "reason", "source"])
+
+$("options").insertAdjacentHTML(
+  "beforeend",
+  '<select id="language" aria-label="Language"><option value="">All languages</option></select>',
+);
+for (const [k, v] of Object.entries(languages))
+  $("language").add(new Option(v, k));
+function selectQueue(q) {
+  queue = q;
+  for (const b of $("queues").children)
+    b.classList.toggle("chosen", b.dataset.q === q);
+}
+function reset() {
+  page = 0;
+  selectQueue("");
+  for (const k of ["search", "status", "reason", "source", "language"])
+    $(k).value = "";
+}
+function show(isReport) {
+  reporting = isReport;
+  $("desk").classList.toggle("chosen", !isReport);
+  $("report").classList.toggle("chosen", isReport);
+  $("title").textContent = isReport ? "Shipment insights" : "Rescue desk";
+  $("workspace").hidden = isReport;
+  $("insights").hidden = !isReport;
+  if (!isReport) $("summary").textContent = "";
+  list();
+  detail();
+}
+$("clear").onclick = () => {
+  reset();
+  list();
+  detail();
+};
+$("desk").onclick = () => show(false);
+$("report").onclick = () => show(true);
+$("filter").onclick = () => {
+  $("options").hidden = !$("options").hidden;
+  $("filter").setAttribute("aria-expanded", !$("options").hidden);
+};
+$("queues").onclick = (e) => {
+  if (!e.target.matches("button")) return;
+  selectQueue(e.target.dataset.q);
+  $("status").value = "";
+  page = 0;
+  list();
+  detail();
+};
+$("insights").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const source = $("source").value;
+  reset();
+  $("source").value = source;
+  $(
+    { reason: "reason", lang: "language", state: "status" }[b.dataset.key],
+  ).value = b.dataset.value;
+  if ($("options").hidden) $("filter").click();
+  view = "chat";
+  show(false);
+  $("workspace").scrollIntoView({ block: "nearest" });
+};
+document.addEventListener("keydown", (e) => {
+  if (
+    e.key === "/" &&
+    !reporting &&
+    !$("modal").open &&
+    !location.hash &&
+    !e.target.matches("input,select")
+  ) {
+    e.preventDefault();
+    $("search").focus();
+  }
+});
+for (const k of ["search", "status", "reason", "source", "language"])
   $(k).oninput = () => {
+    if (k === "status") selectQueue("");
     page = 0;
     list();
     detail();
@@ -290,9 +555,11 @@ $("create").onclick = async () => {
   id = (await api("demo", { index: Number($("kind").value) })).id;
   view = "customer";
   page = 0;
-  for (const k of ["search", "status", "reason", "source"]) $(k).value = "";
+  reset();
+  show(false);
   $("modal").close();
   await refresh();
+  revealThread();
 };
 let timer;
 if (location.hash.startsWith("#chat/")) {
