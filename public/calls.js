@@ -28,9 +28,13 @@ function renderCall(call,cid,access,refreshChat){
   state.busy=true
   if(action!=='answer')player.pause()
   try{
+   let data
+   if(guest)data=await api("conversations/"+cid+"/call",{call:action})
+   else {
    const r=await fetch('/api/chat/'+encodeURIComponent(cid),{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({call:action})})
    if(!r.ok)throw Error()
-   const data=await r.json()
+   data=await r.json()
+   }
    if(currentCall!==state)return
    renderCall(data.call,cid,access,refreshChat)
    if(action==='answer'&&data.call?.state==='answered'){

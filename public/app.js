@@ -42,7 +42,38 @@ for (const s of [
   "Writing",
 ])
   $("status").add(new Option(s, s));
+const hosted=document.body.dataset.hosted==="true";
+const guest=hosted&&!token&&!location.hash.startsWith("#chat/");
+const sandbox=guest?import("/demo/practice.js"):null;
+if(guest){
+  view="customer";
+  $("source").hidden=true;
+  $("live").textContent="Public demo";
+  $("title").textContent="Rescue desk";
+}
+if(hosted&&!location.hash.startsWith("#chat/")){
+  $("access").hidden=false;
+  $("access").textContent=guest?"Ops login":"Sign out";
+  $("access").onclick=()=>{
+    if(!guest){sessionStorage.removeItem("token");location.reload();return}
+    $("login").showModal();
+  };
+  $("dismiss").onclick=()=>$("login").close();
+  $("login").onclose=()=>{$("secret").value="";$("authError").textContent=""};
+  $("loginForm").onsubmit=async e=>{
+    e.preventDefault();
+    const value=$("secret").value.trim();
+    $("authError").textContent="Checking access…";
+    try{
+      const r=await fetch("/api/list",{headers:{Authorization:"Bearer "+value}});
+      if(!$("login").open)return;
+      if(!r.ok){$("authError").textContent=r.status===401?"Invalid token. Check and try again.":"Desk temporarily unavailable.";return}
+      sessionStorage.token=value;location.reload();
+    }catch{$("authError").textContent="Connection failed. Try again."}
+  };
+}
 async function api(path, body) {
+  if(guest)return (await sandbox).practice(path,body);
   const r = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",
     headers: {
@@ -52,6 +83,7 @@ async function api(path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (r.status === 401) {
+    if(hosted){sessionStorage.removeItem("token");location.reload();throw Error("Sign in again")}
     token = prompt("Enter the desk access token") || "";
     if (token) {
       sessionStorage.token = token;
@@ -382,8 +414,19 @@ async function detail() {
       ? "Hybrid agent · local model available"
       : "Local rules · optional model not installed";
   }
+  if(guest&&phone){
+    const guide=$("guide");
+    const info=document.createElement("span");
+    info.textContent=closed?"Simulation complete · No live changes":human?"Desk takeover active":c.proposal?"Review the details, then confirm":"Reply as the customer · Sample data only";
+    guide.append(info);
+    function shortcut(label,fn){
+      const btn=document.createElement("button");btn.className="suggestion";btn.textContent=label;btn.onclick=fn;guide.append(btn);
+    }
+    if(closed)shortcut("View timeline →",()=>$("timeline").click());
+    else if(!human&&c.example)shortcut(c.example,()=>submit("messages",{text:c.example}));
+  }
   if ($("try")) $("try").onclick = () => $("customer").click();
-  if (phone && c.call && c.separate) {const note=document.createElement("b");note.textContent="Customer tab · "+c.call.state;$("head").append(note)} if (phone && !closed) {
+  if (phone && c.call && c.separate) {const note=document.createElement("b");note.textContent="Customer tab · "+c.call.state;$("head").append(note)} if (phone && !closed && !guest) {
     const link = document.createElement("a");
     link.href = "/#chat/" + c.id + "/" + c.channel;
     link.target = "_blank";
@@ -448,10 +491,10 @@ async function refresh() {
     rows = await api("list");
     list();
     await detail();
-    $("live").textContent = "Connected";
+    $("live").textContent = guest?"Public demo":"Connected";
     $("live").className = "ready";
   } catch {
-    $("live").textContent = "Disconnected";
+    $("live").textContent = guest?"Reload demo":"Retrying…";
     $("live").className = "";
   }
 }
@@ -658,6 +701,6 @@ if (location.hash.startsWith("#chat/")) {
   }, 4000);
   reloadChat();
 } else {
-  timer = setInterval(refresh, 4000);
+  timer = setInterval(()=>{if(!busy&&!document.hidden)refresh()}, guest?10000:8000);
   refresh();
 }

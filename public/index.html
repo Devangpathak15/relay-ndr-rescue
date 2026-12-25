@@ -21,7 +21,7 @@
           ><button id="report" data-icon="chart">Insights</button>
         </div>
         <div class="tools">
-          <small id="live">Connecting</small
+          <button hidden id="access">Ops login</button><small id="live">Connecting</small
           ><button id="new" class="primary" data-icon="plus">New demo</button>
         </div>
       </div>
@@ -314,6 +314,16 @@
       </article>
       <footer id="foot"></footer>
     </main>
+    <dialog id="login">
+      <div class="eyebrow">RELAY / PRIVATE WORKSPACE</div>
+      <h2>Sign in to operations</h2>
+      <p>Use your desk token to access sandbox shipments.<br>Explore the public demo without a token.</p>
+      <form id="loginForm">
+        <label for="secret">Desk access token</label>
+        <input id="secret" type="password" autocomplete="off" required />
+        <small id="authError" role="alert"></small>
+        <div class="row"><button type="button" id="dismiss">Cancel</button><button class="primary">Sign in</button></div>
+      </form></dialog>
     <dialog id="modal">
       <div class="eyebrow">RELAY &nbsp; / &nbsp; SANDBOX</div>
       <h2>Start a simulated shipment</h2>

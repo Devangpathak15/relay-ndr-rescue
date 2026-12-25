@@ -1092,3 +1092,12 @@ meter::-webkit-meter-optimum-value {
 #browserCall button{border:0;color:#661635;background:#ffdbe7;padding:12px 18px}
 #browserCall .answer,#browserCall .chat{background:#a4ffdc;color:#184038}
 #browserCall small{color:#ddd5ff;display:block}
+#loginForm {display:grid;padding:16px 0 0;gap:10px}
+#loginForm .row {justify-content:flex-end}
+#authError {color:#ac3153;min-height:18px}
+#access {font-size:12px;color:var(--violet);padding:7px 10px}
+#guide:has(.suggestion) {background:#f1efff;flex-wrap:wrap;padding:10px 18px}
+.suggestion {color:#4227ad;border:1px solid #c4bbfc;margin-left:auto;white-space:normal;text-align:left}
+@media(max-width:960px){.tools{gap:8px}.top{gap:12px}}
+@media(max-width:740px){#access{font-size:11px;padding:6px}#guide:has(.suggestion){gap:6px;padding:8px 12px}.suggestion{padding:6px 9px}}
+@media(max-width:455px){body[data-hosted] #live{display:none}}

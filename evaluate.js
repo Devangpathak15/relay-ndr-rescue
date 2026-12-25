@@ -1,3 +1,4 @@
+import { classify as hostedClassify } from "./hosted-intent.js";
 import { existsSync, readFileSync } from "node:fs";
 import { start, message, tick, dateIST } from "./agent.js";
 const rows = readFileSync(
@@ -28,6 +29,7 @@ for (const row of rows) {
   );
   const writes = [];
   const api = {
+    predict: process.env.RELAY_HOSTED_TEST === '1' ? text => hostedClassify(c, text) : undefined,
     check: async (p) => /^[1-9]\d{5}$/.test(p),
     write: async (e, a, b) => writes.push({ action: a, ...b }),
   };

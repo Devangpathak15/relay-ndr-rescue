@@ -1,5 +1,17 @@
 # Relay · Dellivery NDR rescue desk
 
+[**Open the interactive demo**](https://relay-ndr-rescue-two.vercel.app/) · [Discovery](docs/discovery.md) · [Rollout and incident walkthrough](docs/walkthrough.md) · [Deployment and evidence](docs/vercel.md)
+
+### Try a rescue in one minute
+
+1. Open the demo without signing in. Use the suggested evening reply in **Customer view**. Read the proposed date in IST. Try changing the slot to morning before confirming.
+2. Confirm, then open **View timeline**. Check the order of proposal, customer confirmation and simulated write. Open **Insights** to inspect the change in rescue actions.
+3. Select **Plum** and try a five-digit PIN, then send a corrected six-digit PIN. Choose **boAt** for Hindi or **Mamaearth** for Tamil. On a fresh case choose **Simulate no reply** for a browser call, or switch to **Conversation** for desk takeover. Send STOP as the customer to test suppression.
+
+Sample data stays in the tab and resets on reload. **Ops login** is for authorized staff only. The automated evaluator can use the public base URL without a desk token. Its requests use the supplied TMS sandbox key and persistent server-side storage.
+
+### Local setup
+
 Start with [Windows and VS Code instructions](docs/windows.md). This Node 24 application runs with built-in modules in rules-only mode. The optional Windows x64 runtime enables local Qwen inference. Read [discovery](docs/discovery.md) and [walkthrough](docs/walkthrough.md).
 
 ## Explore Relay

@@ -148,7 +148,7 @@ export async function message(c, raw, api, save = () => {}, now = Date.now()) {
     c.state = "Writing";
     delete c.proposal;
     event(c, "system", "Submitting · " + p.action);
-    save();
+    await save(true);
     await deliver(c, api, save);
   };
   event(c, "customer", t);

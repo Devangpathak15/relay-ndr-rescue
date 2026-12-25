@@ -11,5 +11,8 @@
     "eval": "node evaluate.js",
     "pilot": "node pilot.js",
     "verify": "node verify-live.js"
+  },
+  "dependencies": {
+    "@vercel/blob": "^3.0.1"
   }
 }

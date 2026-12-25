@@ -6,3 +6,6 @@ node_modules/
 *.zip
 *.log
 tenant.json
+
+.vercel/
+web-dist/
