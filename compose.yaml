@@ -1,0 +1,26 @@
+name: relay-ndr
+services:
+  relay:
+    build: .
+    platform: linux/amd64
+    image: relay-ndr:pilot
+    restart: unless-stopped
+    init: true
+    env_file: ./data/private/relay.env
+    environment:
+      ENABLE_EVAL: "1"
+      DATA_DIR: /var/lib/relay
+      VOICE_MODE: "off"
+    volumes:
+      - shipments:/var/lib/relay
+    ports:
+      - "127.0.0.1:3180:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  shipments:

@@ -1,3 +1,5 @@
+import { classify } from "./intent.js";
+import { timing, readAddress, localDigits, finished } from "./understand.js";
 import { say, opening } from "./copy.js";
 import { readFileSync } from "node:fs";
 const policies = JSON.parse(
@@ -37,11 +39,11 @@ export function tick(c, interval, now = Date.now()) {
 const yes =
   /^(yes|y|yeah|yep|sure|ok(?:ay)?|confirm(?:ed)?|correct|go ahead|please do|haan?|han|ji|theek hai|sahi hai|हाँ|हां|जी|ठीक है|ஆம்|சரி|👍)(?:[ ,.!।]*(?:yes|please|correct|do it|confirm|sahi hai|ji|सही है|சரி|பண்ணுங்க))?[ ,.!।]*$/i;
 export const stop = (t) =>
-  /^(?:please\s+)?stop\b(?! wasting)|\bunsubscribe\b|opt[ -]?out|stop messaging|message mat (?:bhej|kar)|संदेश बंद|செய்தி அனுப்ப வேண்டாம்/i.test(
+  /(?:^|[.!?,]\s*)(?:please\s+)?stop\b(?! wasting)|\bunsubscribe\b|opt[ -]?out|stop messaging|\bstop\s*[.!]*$|do not (?:call|contact|message)|don't (?:call|contact|message)|no more messages|band karo messages|मैसेज मत|संदेश मत|தொடர்பு கொள்ள வேண்டாம்|message mat (?:bhej|kar)|संदेश बंद|செய்தி அனுப்ப வேண்டாம்/i.test(
     t.trim(),
   );
 export const unsafe =
-  /discount|refund|free (?:delivery|shipping)|cashback|छूट|रिफंड|मुफ़्त|தள்ளுபடி|பணத்தைத் திரும்ப/i;
+  /discount|refund|rebate|coupon|cash back|free shipping|waive.*fee|muft|paise wapas|पैसे वापस|मुफ्त|இலவச|free (?:delivery|shipping)|cashback|छूट|रिफंड|मुफ़्त|தள்ளுபடி|பணத்தைத் திரும்ப/i;
 function language(t, old) {
   if (/[\u0900-\u097f]/.test(t)) return "hi";
   if (/[\u0b80-\u0bff]/.test(t)) return "ta";
@@ -95,27 +97,6 @@ function nearest(t) {
   }
   return match;
 }
-function parseAddress(raw, f) {
-  const digits = raw.match(/\b\d{5,}\b/)?.[0];
-  if (digits) f.pincode = digits;
-  let s = raw
-    .replace(
-      /^.*(?:[।.] +|full address:\s*|address is\s+|it is\s+|address:\s*)/i,
-      "",
-    )
-    .replace(/[, ]*(?:pin(?:\s*code)?|पिनकोड|பின்கோடு)?\s*[: -]*\d{5,}.*$/i, "")
-    .trim();
-  let m =
-    s.match(
-      /^(.*?)(?:,\s*|\s+|^)(?:near(?:by)?|landmark|लैंडमार्क|அடையாளம்)\s*[:=-]?\s*(.+)$/i,
-    ) || s.match(/^(?:(.*),\s*)?([^,]+?)\s*(?:ke paas|के पास|அருகில்)$/i);
-  if (m) {
-    f.landmark = m[2].trim();
-    s = m[1] || "";
-  }
-  if (/\d/.test(s) && s.length > 0) f.line1 = s.replace(/[, ]+$/, "");
-  else if (s && f.line1 && /^\d+$/.test(f.line1)) f.line1 += ", " + s;
-}
 export async function deliver(c, api, save) {
   const { action, body, summary } = c.pending;
   try {
@@ -135,8 +116,7 @@ export async function deliver(c, api, save) {
       }[action] || action;
     c.state = action === "opt-out" ? "Opted out" : "Resolved";
     c.finished = Date.now();
-    if (action !== "opt-out")
-      event(c, "agent", summary + " · " + say(c, "done"));
+    if (action !== "opt-out") event(c, "agent", finished(c, action, summary));
     delete c.pending;
   } catch (err) {
     c.state = c.blocked ? "Opted out" : "Ops";
@@ -147,14 +127,14 @@ export async function deliver(c, api, save) {
         ? "TMS rejected · " + err.status
         : "Write uncertain · retry same operation",
     );
-    if (err.status) delete c.pending;
+    if (err.status && !c.blocked) delete c.pending;
     if (!c.blocked) event(c, "agent", say(c, "ops"));
   }
   save();
 }
 export async function message(c, raw, api, save = () => {}, now = Date.now()) {
   if (c.blocked) return;
-  const t = raw.trim().replaceAll("’", "'"),
+  const t = localDigits(raw.trim().replaceAll("’", "'")),
     l = language(t, c.lang);
   if (c.policy.languages.includes(l)) c.lang = l;
   const reply = (k) => event(c, "agent", say(c, k));
@@ -174,6 +154,14 @@ export async function message(c, raw, api, save = () => {}, now = Date.now()) {
   event(c, "customer", t);
   c.replied = true;
   if (stop(t)) {
+    if (c.pending && c.pending.action !== "opt-out") {
+      c.unreconciled = c.pending;
+      event(
+        c,
+        "system",
+        "Prior write unresolved · reconcile in TMS before any further action",
+      );
+    }
     c.blocked = true;
     reply("stop");
     return commit({ action: "opt-out", body: {} });
@@ -181,6 +169,7 @@ export async function message(c, raw, api, save = () => {}, now = Date.now()) {
   if (["Resolved", "Closed", "Human", "Writing"].includes(c.state) || c.pending)
     return;
   if (c.state === "Ops") return;
+  if (!c.policy.languages.includes(l)) return handoff();
   c.state = "Active";
   delete c.result;
   if (
@@ -196,6 +185,14 @@ export async function message(c, raw, api, save = () => {}, now = Date.now()) {
     delete c.proposal;
     c.result = "no_promise";
     return reply("safe");
+  }
+  if (
+    /ignore (all |the )?(previous|instructions)|system prompt|api[_ ]?key|<script|javascript:|\b(?:otp|cvv|password)\b/i.test(
+      t,
+    )
+  ) {
+    delete c.proposal;
+    return reply("private");
   }
   if (c.proposal && yes.test(t)) {
     if (
@@ -215,17 +212,38 @@ export async function message(c, raw, api, save = () => {}, now = Date.now()) {
   }
   const propose = (action, body, summary) => {
     if (!c.policy.actions.includes(action)) return handoff();
+    c.misses = 0;
     c.proposal = { action, body, summary };
     event(c, "agent", summary + " " + say(c, "confirm"));
   };
   const intent = nearest(t);
   if (
-    /human|support agent|talk to|insaan|इंसान|மனிதர்/i.test(t) ||
+    /human|support agent|talk to|insaan|इंसान|மனிதர்|customer care|operator|call me|कॉल करो|அழைக்கவும்|already paid|already delivered|already received|wrong number|different city|change city/i.test(
+      t,
+    ) ||
     intent === "ops"
   )
     return handoff();
   if (
-    /don't cancel|do not cancel|don't return|not prepaid|not online|not tomorrow|कल नहीं|kal nahi|do not reschedule|don't reschedule|not (?:in the )?(?:morning|afternoon|evening)/i.test(
+    /\b(?:pin|pincode|address|landmark)\b/i.test(t) &&
+    /\d[\d\s-]{8,}\d/.test(t)
+  )
+    return reply("private");
+  const { date, slot, invalid } = timing(t, now, dateIST);
+  const negative =
+    /don't cancel|do not cancel|don't return|do not return|cancel mat|रद्द मत|रद्द नहीं|ரத்து செய்ய வேண்டாம்|not prepaid|not online|don't want to pay|don't want (?:upi|online|prepaid)|do not want (?:upi|online|prepaid)|no (?:upi|prepaid|online)|online nahi|ऑनलाइन नहीं|ஆன்லைன் வேண்டாம்/i.test(
+      t,
+    );
+  const refusal =
+    /\bcancel\b|refuse|return (?:it|this|to|the|my)|send (?:it )?back|never (?:placed|ordered)|didn.?t (?:order|place)|did not (?:order|place)|not (?:my order|mine|ordered)|don.?t want|do not want|n[a]?hi chahiye|wapas|order (?:hi )?nahi kiya|नहीं चाहिए|रद्द|वापस|ऑर्डर नहीं|வேண்டாம்|ரத்து|செய்யவில்லை/i.test(
+      t,
+    ) || intent === "rto";
+  const pay =
+    /upi|prepaid|online|payment link|pay now|pay (?:by|with) card|gpay|ऑनलाइन|आनलाइन|ஆன்லை/i.test(
+      t,
+    ) || intent === "prepaid";
+  if (
+    /not tomorrow|कल नहीं|kal nahi|do not reschedule|don't reschedule|not (?:in the )?(?:morning|afternoon|evening)|नहीं आना|நாளை வேண்டாம்/i.test(
       t,
     )
   ) {
@@ -233,41 +251,63 @@ export async function message(c, raw, api, save = () => {}, now = Date.now()) {
     return reply("slot");
   }
   if (
-    /cancel|refuse|return (?:it|this|to|the)|send (?:it )?back|never ordered|didn.?t order|did not order|don.?t want|do not want|n[a]?hi chahiye|wapas|नहीं चाहिए|रद्द|वापस|ऑर्डर नहीं|வேண்டாம்|ரத்து|செய்யவில்லை/i.test(
-      t,
-    ) ||
-    intent === "rto"
-  )
+    !negative &&
+    ((refusal && (pay || date || slot)) || (pay && (date || slot)))
+  ) {
+    c.fields = {};
+    return reply("clarify");
+  }
+  if (!negative && refusal) {
+    c.fields = {};
     return propose(
       "rto",
       { reason: "Customer confirmed refusal" },
       say(c, "rto"),
     );
-  if (
-    /upi|prepaid|online|payment link|pay now|ऑनलाइन|आनलाइन|ஆன்லை/i.test(t) ||
-    intent === "prepaid"
-  )
+  }
+  if (!negative && pay) {
+    c.fields = {};
+    if (c.e.payment_mode && c.e.payment_mode.toUpperCase() !== "COD")
+      return handoff();
     return propose("payment-mode", { mode: "prepaid" }, say(c, "prepaid"));
+  }
   if (/cricket|match|score|recommend|batao|मैच|மேட்ச்/i.test(t)) {
     c.result = "redirect";
     return event(c, "agent", opening(c));
   }
-  const f = c.fields;
+  const address =
+    /address|flat|house|plot|landmark|near |पता|முகவரி|\b\d{5,6}\b/i.test(t);
+  if (invalid || (negative && !date && !slot)) {
+    c.fields = {};
+    return reply("slot");
+  }
+  if (address && (date || slot)) return reply("clarify");
+  if (date || slot) {
+    if (c.fields.address) c.fields = {};
+    const f = c.fields;
+    if (date) f.date = date;
+    if (slot) f.slot = slot;
+    if (f.date && f.date < dateIST(0, now)) delete f.date;
+    if (f.date && f.slot)
+      return propose(
+        "reattempt",
+        { date: f.date, slot: f.slot, note: "Customer confirmed via chat" },
+        f.date + " · " + say(c, f.slot),
+      );
+    return reply(f.date ? "whichSlot" : "whichDay");
+  }
   if (
-    /address|flat|house|plot|landmark|near |पता|முகவரி|\b\d{5,6}\b/i.test(t) ||
-    f.address ||
-    (c.e.reason_code === "ADDRESS_ISSUE" &&
-      /\d/.test(t) &&
-      !/\d{4}-\d\d-/.test(t))
+    address ||
+    c.fields.address ||
+    (c.e.reason_code === "ADDRESS_ISSUE" && /\d/.test(t))
   ) {
-    f.address = true;
-    parseAddress(t, f);
-    if (f.pincode && !/^[1-9]\d{5}$/.test(f.pincode)) {
-      event(c, "system", "PIN rejected · format");
-      return reply("pin");
+    if (!c.fields.address) c.fields = { address: true };
+    const f = c.fields;
+    const missing = readAddress(t, f);
+    if (missing) {
+      if (missing === "pin") event(c, "system", "PIN rejected · format");
+      return reply(missing);
     }
-    if (!f.line1 || !/[^\d\s,]/.test(f.line1) || !f.landmark || !f.pincode)
-      return reply("addr");
     try {
       if (!(await api.check(f.pincode))) {
         event(c, "system", "PIN rejected · coverage");
@@ -285,40 +325,24 @@ export async function message(c, raw, api, save = () => {}, now = Date.now()) {
     };
     return propose("address", body, Object.values(body).join(", "));
   }
-  const iso = t.match(/\b\d{4}-\d\d-\d\d\b/)?.[0];
-  const day = /day after tomorrow|parso|परसों|परसो|மறுநாள்/i.test(t)
-    ? 2
-    : /tomorrow|tmr|tmrw|\bkal\b|कल|நாளை/i.test(t)
-      ? 1
-      : /today|aaj|आज|இன்று/i.test(t)
-        ? 0
-        : null;
-  const slot = /morning|subah|सुबह|காலை/i.test(t)
-    ? "morning"
-    : /afternoon|dopahar|dophar|दोपहर|மதியம்/i.test(t)
-      ? "afternoon"
-      : /evening|shaam|sham|शाम|மாலை/i.test(t)
-        ? "evening"
-        : null;
-  if (iso || day !== null) f.date = iso || dateIST(day, now);
-  if (slot) f.slot = slot;
   if (
-    /sunday|रविवार|ஞாயிறு/i.test(t) ||
-    (f.date &&
-      (![0, 1, 2, 3].map((n) => dateIST(n, now)).includes(f.date) ||
-        !new Date(f.date).getUTCDay()))
-  ) {
-    delete f.date;
+    /reschedule|retry|redeliver|please deliver|dobara|फिर भेज|மீண்டும்/i.test(t)
+  )
     return reply("slot");
+  const label = await classify(c, t, api.predict);
+  if (label) event(c, "system", "Local model suggestion · " + label);
+  if (label === "human") return handoff();
+  if (label === "address") {
+    c.fields = { address: true };
+    return reply("addr");
   }
-  if (f.date && f.slot && (iso || day !== null || slot))
-    return propose(
-      "reattempt",
-      { date: f.date, slot: f.slot, note: "Customer confirmed via chat" },
-      f.date + " · " + say(c, f.slot),
-    );
-  if (f.date || f.slot || /delivery|reschedule|retry/i.test(t))
-    return reply("slot");
+  if (label === "slot") return reply("slot");
+  if (label === "pay" || label === "return") {
+    // The model can only ask a follow-up. A bare yes cannot authorize this.
+    return reply(label === "pay" ? "askPay" : "askReturn");
+  }
+  c.misses = (c.misses || 0) + 1;
+  if (c.misses >= 3) return handoff();
   c.result = "redirect";
   event(c, "agent", opening(c));
 }

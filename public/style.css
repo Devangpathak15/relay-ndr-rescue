@@ -1064,3 +1064,31 @@ meter::-webkit-meter-optimum-value {
     height: 80px;
   }
 }
+
+#voiceDialog {
+  width: min(460px, 92vw);
+}
+#voiceDialog .row {
+  margin-top: 20px;
+}
+#silence {
+  font-size: 12px;
+  color: #51419d;
+}
+#head:has(#silence) {
+  flex-wrap: wrap;
+}
+#head:has(#silence) .identity {
+  min-width: 175px;
+}
+#browserCall{width:min(390px,94vw);background:linear-gradient(155deg,#211b4b,#392898);color:white;text-align:center;border:0;padding:30px}
+#browserCall .eyebrow{color:#bcffe6;justify-content:center}
+#browserCall h2{font-size:26px}
+#browserCall .phase{font-size:14px;color:#cbf9ed;margin-top:5px}
+#browserCall .receiver{width:75px;height:75px;margin:25px auto 18px;display:grid;place-items:center;background:#a4ffdc;color:#282059;border-radius:50%;font-size:36px;box-shadow:0 0 0 9px #ffffff16,0 0 0 18px #ffffff0b}
+#browserCall p{color:#ece9ff;line-height:1.6}
+#browserCall audio{width:100%;height:40px}
+#browserCall .row{margin:22px 0 15px;justify-content:center;flex-wrap:wrap}
+#browserCall button{border:0;color:#661635;background:#ffdbe7;padding:12px 18px}
+#browserCall .answer,#browserCall .chat{background:#a4ffdc;color:#184038}
+#browserCall small{color:#ddd5ff;display:block}

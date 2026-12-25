@@ -1,7 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { start, message, tick, dateIST } from "./agent.js";
 const rows = readFileSync(
-  process.argv[2] || "../../work/pack/sample_conversations.jsonl",
+  process.argv[2] ||
+    (existsSync("data/pack/sample_conversations.jsonl")
+      ? "data/pack/sample_conversations.jsonl"
+      : "../../work/pack/sample_conversations.jsonl"),
   "utf8",
 )
   .trim()
@@ -26,7 +29,7 @@ for (const row of rows) {
   const writes = [];
   const api = {
     check: async (p) => /^[1-9]\d{5}$/.test(p),
-    write: async (e, a, b) => writes.push(b),
+    write: async (e, a, b) => writes.push({ action: a, ...b }),
   };
   for (const t of row.customer_turns) await message(c, t, api, () => {}, now);
   tick(c, 100, c.created + 110);
@@ -36,6 +39,14 @@ for (const row of rows) {
     b = writes[0];
   const ok =
     c.result === g.action &&
+    (!b ||
+      b.action ===
+        ({
+          address_update: "address",
+          prepaid: "payment-mode",
+          opt_out: "opt-out",
+        }[g.action] || g.action)) &&
+    (g.action !== "prepaid" || b?.mode === "prepaid") &&
     writes.length ===
       Number(
         ["reattempt", "address_update", "prepaid", "rto", "opt_out"].includes(
@@ -72,3 +83,5 @@ console.log({
       Number(process.env.FIXED_INR || 0)) /
     rescues,
 });
+
+if (good !== rows.length) process.exitCode = 1;

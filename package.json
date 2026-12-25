@@ -8,6 +8,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "eval": "node evaluate.js"
+    "eval": "node evaluate.js",
+    "pilot": "node pilot.js",
+    "verify": "node verify-live.js"
   }
 }

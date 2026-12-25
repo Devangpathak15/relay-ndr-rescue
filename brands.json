@@ -1,7 +1,14 @@
 {
   "default": {
     "languages": ["en", "hinglish", "hi", "ta"],
-    "actions": ["reattempt", "address", "payment-mode", "rto"]
+    "actions": ["reattempt", "address", "payment-mode", "rto"],
+    "tone": "neutral"
   },
-  "Plum": { "greeting": "🌿" }
+  "Plum": {
+    "greeting": "🌿",
+    "tone": "warm"
+  },
+  "Wakefit": {
+    "tone": "formal"
+  }
 }

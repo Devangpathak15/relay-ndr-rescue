@@ -1,4 +1,67 @@
 const lines = {
+  warm: ["Hi!", "Namaste!", "नमस्ते!", "வணக்கம்!"],
+  formal: ["Hello.", "Namaskar.", "नमस्कार।", "வணக்கம்."],
+  whichSlot: [
+    "Which slot works for you — morning, afternoon or evening?",
+    "Subah, dopahar ya shaam?",
+    "सुबह, दोपहर या शाम?",
+    "காலை, மதியம் அல்லது மாலை?",
+  ],
+  whichDay: [
+    "Which day? Today through the next three days, except Sunday.",
+    "Kaunsa din? Aaj se agle 3 din tak, Sunday chhodkar.",
+    "कौन सा दिन? आज से अगले 3 दिन तक, रविवार छोड़कर।",
+    "எந்த நாள்? இன்று முதல் 3 நாட்கள் வரை, ஞாயிறு தவிர.",
+  ],
+  landmark: [
+    "What landmark is nearby?",
+    "Paas ka landmark bataiye.",
+    "पास की कोई पहचान बताइए।",
+    "அருகிலுள்ள அடையாளம் என்ன?",
+  ],
+  needPin: [
+    "Please send the 6-digit PIN.",
+    "6 digit PIN bhejein.",
+    "6 अंकों का पिन भेजें।",
+    "6 இலக்க பின்கோடு அனுப்பவும்.",
+  ],
+  clarify: [
+    "Please choose one change at a time. Which should we handle first?",
+    "Ek baar mein ek badlav. Pehle kya karein?",
+    "एक बार में एक बदलाव। पहले क्या करें?",
+    "ஒரு நேரத்தில் ஒரு மாற்றம். முதலில் எது?",
+  ],
+  private: [
+    "Please leave out personal contact details and payment secrets. I can only help with delivery.",
+    "Phone number ya OTP na bhejein. Sirf delivery mein madad kar sakta hoon.",
+    "फ़ोन नंबर या ओटीपी न भेजें। मैं केवल डिलीवरी में मदद कर सकता हूँ।",
+    "தொலைபேசி எண் அல்லது OTP அனுப்ப வேண்டாம். டெலிவரிக்கு மட்டும் உதவ முடியும்.",
+  ],
+  askPay: [
+    "For a payment link, type “pay online”.",
+    "Payment link ke liye “pay online” likhein.",
+    "लिंक के लिए “ऑनलाइन” लिखें।",
+    "இணைப்பிற்கு “ஆன்லைன்” என எழுதவும்.",
+  ],
+  askReturn: [
+    "If you want to return the parcel, type “cancel”.",
+    "Wapas bhejne ke liye “cancel” likhein.",
+    "वापस भेजने के लिए “रद्द” लिखें।",
+    "திருப்பி அனுப்ப “ரத்து” என எழுதவும்.",
+  ],
+  paymentDone: [
+    "Payment link requested. Payment is still pending.",
+    "Payment link ki request ho gayi. Payment abhi baaki hai.",
+    "भुगतान लिंक का अनुरोध किया गया है। भुगतान अभी बाकी है।",
+    "கட்டண இணைப்பு கோரப்பட்டது. கட்டணம் இன்னும் நிலுவையில் உள்ளது.",
+  ],
+  returnDone: [
+    "Return confirmed. Thank you for letting us know.",
+    "Return confirm ho gaya. Dhanyavaad.",
+    "वापसी की पुष्टि हो गई। धन्यवाद।",
+    "திருப்பி அனுப்புவது உறுதியானது. நன்றி.",
+  ],
+
   CUSTOMER_NOT_REACHABLE: [
     "We missed you. When can we try again?",
     "Aapse baat nahi ho paayi. Dobara kab aayein?",
@@ -111,6 +174,11 @@ export function opening(c) {
   const r = c.e.reason_code;
   return [
     c.policy.greeting,
+    c.policy.tone === "warm"
+      ? say(c, "warm")
+      : c.policy.tone === "formal"
+        ? say(c, "formal")
+        : "",
     c.e.brand + " · Dellivery",
     say(c, lines[r] ? r : "slot"),
     r === "ADDRESS_ISSUE"

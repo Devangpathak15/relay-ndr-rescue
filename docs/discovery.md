@@ -28,6 +28,6 @@ The dashboard counts accepted rescue actions. Join courier delivery and return s
 
 ## Boundaries and risks
 
-The pilot uses a web chat and the sandbox. Payment collection and link delivery stay with the TMS. No voice calls, refund decisions, promotions, route planning or cross-city moves. Verify route cutoffs, consent, data retention, regional language preferences and the live PIN-to-city contract before rollout.
+The pilot uses a web chat and the sandbox. Payment collection and link delivery stay with the TMS. The optional voice adapter stays disabled for the dataset. No refund decisions, promotions, route planning or cross-city moves. Verify route cutoffs, consent, data retention, regional language preferences and the live PIN-to-city contract before rollout.
 
 For dropped writes, persist the confirmed payload and retry with the same key. Escalate uncertain results. For delayed feeds, monitor the oldest open event and repeat full scans. For ambiguous language, ask for clarification and allow desk takeover. Pause the affected workflow immediately on a duplicate booking, disputed unauthorized change or message after opt-out.

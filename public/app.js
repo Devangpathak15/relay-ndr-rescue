@@ -309,7 +309,7 @@ async function detail() {
   const c = await api("conversations/" + id);
   if (active !== id) return;
   const sig = JSON.stringify(c) + view;
-  if (sig === signature) return;
+  renderCall(view==="customer"&&!c.separate?c.call:null,c.id,c.channel,refresh); if (sig === signature) return;
   if (!signature.startsWith('{"id":"' + id)) $("text").value = "";
   signature = sig;
   const phone = view === "customer",
@@ -350,13 +350,21 @@ async function detail() {
           ? {
               reattempt: "Reattempt scheduled",
               address_update: "Address updated",
-              prepaid: "Switched to prepaid",
+              prepaid: "Payment link requested · payment pending",
               rto: "Return confirmed",
               opt_out: "Contact stopped",
             }[c.result] || c.state
           : c.state === "Waiting"
             ? "Waiting for the first customer reply."
-            : "Waiting for a customer response.";
+            : c.proposal
+              ? "Awaiting confirmation · " +
+                {
+                  "payment-mode": "prepaid switch",
+                  address: "address correction",
+                  reattempt: "delivery slot",
+                  rto: "return",
+                }[c.proposal]
+              : "Waiting for a customer response.";
   $("guide").innerHTML =
     phone || view === "timeline"
       ? ""
@@ -369,14 +377,37 @@ async function detail() {
         (!closed && !human && c.source === "Demo"
           ? '<button id="try">Try a reply ↗</button>'
           : "");
+  if (!phone && view === "chat" && !closed && !human) {
+    $("guide").title = c.model
+      ? "Hybrid agent · local model available"
+      : "Local rules · optional model not installed";
+  }
   if ($("try")) $("try").onclick = () => $("customer").click();
-  if (phone && !closed) {
+  if (phone && c.call && c.separate) {const note=document.createElement("b");note.textContent="Customer tab · "+c.call.state;$("head").append(note)} if (phone && !closed) {
     const link = document.createElement("a");
     link.href = "/#chat/" + c.id + "/" + c.channel;
     link.target = "_blank";
     link.rel = "noopener";
     link.textContent = "Open separate chat ↗";
     $("head").append(link);
+  }
+
+  if (phone && c.preview && ["Waiting", "Ops"].includes(c.state)) {
+    const test = document.createElement("button");
+    test.id = "silence";
+    test.textContent = "Simulate no reply";
+    test.onclick = async () => {
+      test.disabled = true;
+      try {
+        await api("conversations/" + c.id + "/silence", {});
+
+        await refresh();
+      } catch {
+        test.disabled = false;
+        alert("This case is no longer waiting.");
+      }
+    };
+    $("head").append(test);
   }
   if ($("act")) $("act").onclick = () => submit(action, {});
   for (const v of ["chat", "timeline", "customer"])
@@ -556,11 +587,19 @@ $("create").onclick = async () => {
   view = "customer";
   page = 0;
   reset();
-  show(false);
+  if (reporting) {
+    reporting = false;
+    $("workspace").hidden = false;
+    $("insights").hidden = true;
+    $("desk").classList.add("chosen");
+    $("report").classList.remove("chosen");
+    $("title").textContent = "Rescue desk";
+  }
   $("modal").close();
   await refresh();
   revealThread();
 };
+
 let timer;
 if (location.hash.startsWith("#chat/")) {
   const [, cid, access] = location.hash.split("/");
@@ -582,7 +621,7 @@ if (location.hash.startsWith("#chat/")) {
       $("compose").style.display = "none";
       return;
     }
-    const data = await r.json();
+    const data = await r.json(); renderCall(data.call,cid,access,reloadChat);
     $("head").textContent =
       data.brand + (data.closed ? " · Chat closed" : " · Delivery assistance");
     $("compose").style.display = data.closed ? "none" : "flex";

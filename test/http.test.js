@@ -39,6 +39,27 @@ test("isolated chat, operator takeover, STOP, and disabled eval hooks", async ()
       (await request("chat/" + rows[1].id, null, channel)).status,
       404,
     );
+    const demoPath = "conversations/" + rows[1].id;
+    assert.equal((await request(demoPath + "/silence", {})).status, 200);
+    assert.equal((await request(demoPath + "/silence", {})).status, 409);
+    const simulated = await (await request(demoPath)).json();
+    assert.equal(simulated.state, "Ops");
+    const route="chat/"+rows[1].id;
+    const receiver=async body=>(await request(route,body,simulated.channel)).json();
+    assert.equal((await receiver()).call.state,"ringing");
+    assert.equal((await request(route,{call:"answer"},channel)).status,404);
+    const connected=await receiver({call:"answer"});
+    assert.equal(connected.call.state,"answered");
+    assert.equal((await request(route,{call:"answer"},simulated.channel)).status,409);
+    const audio=await request(connected.call.clip.replace(/^\//,"../"));
+    assert.equal(audio.headers.get("content-type"),"audio/mpeg");
+    assert.ok((await audio.arrayBuffer()).byteLength>30000);
+    assert.equal((await receiver({call:"chat"})).call,null);
+    assert.equal((await (await request(demoPath)).json()).state,"Active");
+    await receiver({text:"pay online"});
+    await receiver({text:"yes"});
+    assert.equal((await (await request(demoPath)).json()).result,"prepaid");
+    assert.equal(simulated.history.filter((h) => h.who === "agent").length, 2);
     const chat = async (text) =>
       (await request("chat/" + id, { text }, channel)).json();
     await request(path + "/takeover", {});
@@ -57,4 +78,3 @@ test("isolated chat, operator takeover, STOP, and disabled eval hooks", async ()
     server.kill();
   }
 });
-

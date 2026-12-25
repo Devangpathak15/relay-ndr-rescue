@@ -1,0 +1,35 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Relay · local pilot (F5)",
+      "program": "${workspaceFolder}/pilot.js",
+      "cwd": "${workspaceFolder}",
+      "env": { "PORT": "3177" },
+      "console": "internalConsole",
+      "serverReadyAction": {
+        "pattern": "Rescue listening on port ([0-9]+)",
+        "uriFormat": "http://127.0.0.1:%s/",
+        "action": "openExternally"
+      }
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Relay · run tests",
+      "runtimeArgs": ["--test"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Relay · evaluate sample pack",
+      "program": "${workspaceFolder}/evaluate.js",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    }
+  ]
+}
